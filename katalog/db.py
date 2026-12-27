@@ -173,9 +173,17 @@ CREATE TABLE IF NOT EXISTS spools (
     note TEXT,
     archived INTEGER NOT NULL DEFAULT 0,
     created REAL NOT NULL,
-    updated REAL NOT NULL
+    updated REAL NOT NULL,
+    tag TEXT                             -- RFID/NFC-taggens id (hex, versaler), t.ex. från AMS eller en egen NFC-tagg
 );
 CREATE INDEX IF NOT EXISTS spools_user ON spools(user_id, archived);
+CREATE TABLE IF NOT EXISTS scan_codes (   -- streckkoder som användaren kopplat till en katalogfärg
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code TEXT NOT NULL,
+    key TEXT NOT NULL,
+    created REAL NOT NULL,
+    PRIMARY KEY (user_id, code)
+);
 CREATE TABLE IF NOT EXISTS maintenance (
     printer_id INTEGER NOT NULL REFERENCES printers(id) ON DELETE CASCADE,
     task TEXT NOT NULL,
@@ -277,6 +285,10 @@ def _migrate(c):
         c.execute('ALTER TABLE cart ADD COLUMN shop TEXT')    # låst butik för raden (NULL = valfri)
     if 'receipt' not in cols:
         c.execute('ALTER TABLE purchases ADD COLUMN receipt TEXT')   # filnamn under /data/receipts/<användare>/
+    scols = {r[1] for r in c.execute('PRAGMA table_info(spools)')}
+    if 'tag' not in scols:
+        c.execute('ALTER TABLE spools ADD COLUMN tag TEXT')
+    c.execute('CREATE INDEX IF NOT EXISTS spools_tag ON spools(user_id, tag)')
 
 
 def recover_runs():
@@ -643,7 +655,7 @@ def daily_prices(key):
 
 
 # --- spolar ---
-SPOOL_FIELDS = ('key', 'name', 'material', 'color', 'net_g', 'tare_g', 'remaining_g', 'opened', 'dried', 'location', 'note', 'archived')
+SPOOL_FIELDS = ('key', 'name', 'material', 'color', 'net_g', 'tare_g', 'remaining_g', 'opened', 'dried', 'location', 'note', 'archived', 'tag')
 
 
 def list_spools(user_id, archived=False):
@@ -674,6 +686,30 @@ def update_spool(user_id, spool_id, **f):
 def delete_spool(user_id, spool_id):
     with tx() as c:
         c.execute('DELETE FROM spools WHERE id=? AND user_id=?', (spool_id, user_id))
+
+
+def spool_by_tag(user_id, tag):
+    return conn().execute('SELECT * FROM spools WHERE user_id=? AND tag=? ORDER BY archived, id LIMIT 1', (user_id, tag)).fetchone()
+
+
+# --- inlärda streckkoder ---
+SCAN_CODES_MAX = 1000
+
+
+def get_scan_code(user_id, code):
+    r = conn().execute('SELECT key FROM scan_codes WHERE user_id=? AND code=?', (user_id, code)).fetchone()
+    return r['key'] if r else None
+
+
+def set_scan_code(user_id, code, key):
+    """Returnerar False om användaren redan har för många inlärda koder."""
+    with tx() as c:
+        exists = c.execute('SELECT 1 FROM scan_codes WHERE user_id=? AND code=?', (user_id, code)).fetchone()
+        if not exists and c.execute('SELECT COUNT(*) FROM scan_codes WHERE user_id=?', (user_id,)).fetchone()[0] >= SCAN_CODES_MAX:
+            return False
+        c.execute('INSERT INTO scan_codes(user_id,code,key,created) VALUES(?,?,?,?) '
+                  'ON CONFLICT(user_id,code) DO UPDATE SET key=excluded.key', (user_id, code, key, time.time()))
+    return True
 
 
 # --- underhåll ---

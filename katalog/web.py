@@ -396,6 +396,8 @@ class Handler(AccountRoutes, AdminRoutes, ApiRoutes, CostRoutes, PrintersRoutes,
                 return self.api_history()
             if path == '/api/skus':
                 return self.api_skus()
+            if path == '/api/scan':
+                return self.api_scan()
             if path == '/api/new':
                 return self.api_new()
             if path.startswith('/api/v1/'):
@@ -435,6 +437,8 @@ class Handler(AccountRoutes, AdminRoutes, ApiRoutes, CostRoutes, PrintersRoutes,
                 return self.get_materials()
             if path == '/spolar':
                 return self.get_spools()
+            if path == '/lagg-till':
+                return self.send(200, pages.quickadd_page(self.user(), self.session()['csrf']))
             if path == '/projekt':
                 return self.get_projects()
             if path == '/samkop':
@@ -579,6 +583,8 @@ class Handler(AccountRoutes, AdminRoutes, ApiRoutes, CostRoutes, PrintersRoutes,
                 return self.api_prefs_put()
             if p == '/api/match':
                 return self.api_match()
+            if p == '/api/spool':
+                return self.api_spool_add()
             if p == '/api/import':
                 return self.api_import()
             m = re.fullmatch(r'/api/receipt/(\d+)', p)

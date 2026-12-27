@@ -172,6 +172,12 @@ def _num(v):
         return None
 
 
+def _tag(v):
+    """AMS:ens RFID-id för spolen (tray_uuid, samma för spolens båda taggar). Nollor = ingen Bambu-tagg."""
+    from .scan import normalize_tag
+    return normalize_tag(v)
+
+
 def status(user_id, matcher=None, intervals=None, now=None):
     """Sammanfattad status för användarens skrivare (för sidan Skrivare och /api/printers)."""
     now = now or time.time()
@@ -196,14 +202,15 @@ def status(user_id, matcher=None, intervals=None, now=None):
                                    'color': color}) if matcher else None
                 trays.append({'slot': f"AMS {int(unit.get('id', 0)) + 1} · fack {int(t.get('id', 0)) + 1}", 'type': t.get('tray_sub_brands') or t.get('tray_type'),
                               'color': color if len(color) == 7 else '', 'remain': _num(t.get('remain')),
-                              'key': matcher.key(d) if d else None, 'active': str(ams.get('tray_now')) == str(int(unit.get('id', 0)) * 4 + int(t.get('id', 0)))})
+                              'key': matcher.key(d) if d else None, 'active': str(ams.get('tray_now')) == str(int(unit.get('id', 0)) * 4 + int(t.get('id', 0))),
+                              'uuid': _tag(t.get('tray_uuid'))})
         ext = r.get('vt_tray')
         if isinstance(ext, dict) and ext.get('tray_type'):
             color = '#' + str(ext.get('tray_color') or '')[:6]
             d = matcher.match({'filamentName': ext.get('tray_sub_brands') or ext.get('tray_type'), 'filamentId': ext.get('tray_info_idx'),
                                'color': color}) if matcher else None
             trays.append({'slot': 'Extern spole', 'type': ext.get('tray_sub_brands') or ext.get('tray_type'), 'color': color if len(color) == 7 else '',
-                          'remain': None, 'key': matcher.key(d) if d else None, 'active': False})
+                          'remain': None, 'key': matcher.key(d) if d else None, 'active': False, 'uuid': None})
         live = None
         if state in ('RUNNING', 'PAUSE') and st.get('started'):
             watts = _watts(row)

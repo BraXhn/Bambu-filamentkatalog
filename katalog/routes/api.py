@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 
-from .. import alerts, backup, bambu, cart, config, costcalc, db, energy, history, homeassistant, newcolors, pages, printers, printlog, scheduler, security  # noqa: F401
+from .. import alerts, backup, bambu, cart, config, costcalc, db, energy, history, homeassistant, newcolors, pages, printers, printlog, scan, scheduler, security, spools  # noqa: F401
 from ..webcommon import *  # noqa: F401,F403
 
 
@@ -126,6 +126,42 @@ class ApiRoutes:
             self.json(400, {'error': 'ogiltig data'})
             return None, None
         return u, data
+
+    def api_scan(self):
+        """Skannad streckkod/QR/artikelnummer (q) eller NFC-tagg (tag) -> katalogfärg och egen spole."""
+        u = self.user()
+        if not u or u['must_change_pw']:
+            return self.json(401, {'error': 'inte inloggad'})
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        self.json(200, scan.resolve(u['id'], q.get('q', [''])[0], q.get('tag', [''])[0]))
+
+    def api_spool_add(self):
+        """Snabbinmatningen: lägg till spolar för en katalogfärg. Valfritt: NFC-taggens id (en spole) och en okänd
+        streckkod som då kopplas till färgen så att den känns igen nästa gång."""
+        u, data = self._json_body(4096)
+        if not u:
+            return
+        key = data.get('key')
+        item = next((scan.describe(d) for d in _catalog() if scan.key_of(d) == key), None) if isinstance(key, str) else None
+        tag = scan.normalize_tag(data.get('tag')) if data.get('tag') else None
+        code = scan.normalize_code(data.get('code')) if data.get('code') else None
+        n = data.get('count', 1)
+        if not item or (data.get('tag') and not tag) or (data.get('code') and not code) \
+                or not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 20 or (tag and n != 1):
+            return self.json(400, {'error': 'ogiltig data'})
+        if spools.count(u['id']) + n > spools.MAX_SPOOLS:
+            return self.json(400, {'error': f'Högst {spools.MAX_SPOOLS} spolar. Ta bort arkiverade spolar du inte behöver.'})
+        if code and not scan.resolve(u['id'], code)['found'] and not db.set_scan_code(u['id'], code, item['key']):
+            return self.json(400, {'error': f'Högst {db.SCAN_CODES_MAX} inlärda koder.'})
+        ids, new = [], False
+        try:
+            for _ in range(n):
+                sid, created = spools.add_from_catalog(u['id'], item, tag)
+                ids.append(sid)
+                new = new or created
+        except ValueError as ex:
+            return self.json(400, {'error': str(ex)})
+        self.json(200, {'ids': ids, 'new': new, 'name': f"{item['type']} {item['name']}"})
 
     def api_match(self):
         """Slicerns filament (Bambu filament-id, typ, färg) -> katalogfärg, med samma matchning som Bambu-synken."""
