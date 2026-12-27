@@ -37,7 +37,7 @@ BRAND_MARK = ('<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true
               '<circle cx="12" cy="12" r="7.2" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="2.4" fill="#fff"/></svg>')
 
 
-def layout(title, body, user=None, csrf='', active='', narrow=False, refresh=None, scripts=()):
+def layout(title, body, user=None, csrf='', active='', narrow=False, refresh=None, scripts=(), head=''):
     nav = account = ''
     if user:
         items = [('/', 'Katalog', 'katalog'), ('/onskelista', 'Önskelista', 'onske'), ('/inkopslista', 'Inköpslista', 'inkop'),
@@ -57,7 +57,7 @@ def layout(title, body, user=None, csrf='', active='', narrow=False, refresh=Non
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="same-origin">{meta}
 <title>{e(title)} · {e(config.SITE_NAME)}</title><link rel="stylesheet" href="/assets/ui.css">
-<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">{''.join(f'<script src="{e(x)}" defer></script>' for x in js)}</head><body>
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">{head}{''.join(f'<script src="{e(x)}" defer></script>' for x in js)}</head><body>
 <header class="top"><a class="brand" href="/">{BRAND_MARK}<span>{e(config.SITE_NAME)}</span></a>{nav}{account}</header>
 <main class="page{' narrow' if narrow else ''}">{body}</main>
 <footer class="foot"><span>{e(config.SITE_NAME)}</span><span>Created by Helicon &amp; BraXhn</span></footer></body></html>"""
@@ -1264,7 +1264,7 @@ def materials_page(user, csrf, infos):
 
 
 # ---------- spolar ----------
-def spools_page(user, csrf, rows, archived, names, tares, msg_kind='', msg=''):
+def spools_page(user, csrf, rows, archived, names, tares, msg_kind='', msg='', ams=()):
     h = f'<input type="hidden" name="csrf" value="{e(csrf)}">'
     by_type = {}
     for k in sorted(names, key=lambda k: (k.split('|')[0], names[k])):
@@ -1286,12 +1286,13 @@ def spools_page(user, csrf, rows, archived, names, tares, msg_kind='', msg=''):
 <h2 style="margin:0">{sw} {e(s['name'])}</h2><strong>{_num(s['remaining_g'], 0)} g</strong></div>
 <div class="progress mt" aria-label="Kvar"><span style="width:{pct:.0f}%"></span></div>
 <p class="sub" style="margin:8px 0 0">{e(s['material'] or '')}{' · ' + e(s['location']) if s['location'] else ''}
-{' · öppnad ' + e(s['opened']) if s['opened'] else ' · oöppnad'}{' · torkad ' + e(s['dried']) if s['dried'] else ''} {dry}</p>
+{' · öppnad ' + e(s['opened']) if s['opened'] else ' · oöppnad'}{' · torkad ' + e(s['dried']) if s['dried'] else ''} {dry}{' <span class="badge">Tagg kopplad</span>' if s['tag'] else ''}</p>
 <div class="row mt no-print">
 <form method="post" action="/spolar/{s['id']}/vag" class="row" style="gap:6px">{h}<input name="gross" type="text" inputmode="decimal" placeholder="Väger (g)" aria-label="Vad spolen väger nu" style="width:120px;padding:8px"><button class="btn ghost small" type="submit">Väg</button></form>
 <form method="post" action="/spolar/{s['id']}/torkad">{h}<button class="btn ghost small" type="submit">Torkad i dag</button></form>
 {'' if s['opened'] else f'<form method="post" action="/spolar/{s["id"]}/oppnad">{h}<button class="btn ghost small" type="submit">Öppnad i dag</button></form>'}
-<form method="post" action="/spolar/{s['id']}/arkivera">{h}<button class="btn ghost small" type="submit">Slut / arkivera</button></form></div>
+<form method="post" action="/spolar/{s['id']}/arkivera">{h}<button class="btn ghost small" type="submit">Slut / arkivera</button></form>
+<button type="button" class="btn ghost small nfc-write" data-id="{s['id']}" hidden>Skriv NFC-tagg</button></div>
 <details class="mt"><summary>Ändra</summary><form method="post" action="/spolar/{s['id']}/andra" class="mt">{h}<div class="row">
 <div class="field"><label>Plats</label><input name="location" type="text" maxlength="60" value="{e(s['location'] or '')}" placeholder="t.ex. Torrbox 2"></div>
 <div class="field" style="max-width:150px"><label>Öppnad</label><input name="opened" type="date" value="{e(s['opened'] or '')}"></div>
@@ -1303,9 +1304,22 @@ def spools_page(user, csrf, rows, archived, names, tares, msg_kind='', msg=''):
     arch = ''.join(f'<li>{e(s["name"])} <form method="post" action="/spolar/{s["id"]}/ateraktivera" style="display:inline">{h}'
                    f'<button class="btn ghost small" type="submit">Återaktivera</button></form> <form method="post" action="/spolar/{s["id"]}/ta-bort" style="display:inline">{h}'
                    f'<button class="btn danger small" type="submit">Ta bort</button></form></li>' for s in archived)
+    ams_html = ''
+    if ams:
+        items = ''
+        for t in ams:
+            left = f' · {t["remain"]:.0f} % kvar' if t['remain'] is not None and t['remain'] >= 0 else ''
+            items += (f'<li><span class="color-dot big" style="background:{e(t["color"])}"></span><span><b>{e(t["label"])}</b><br>'
+                      f'<small class="muted">{e(t["slot"])}{left}</small></span>'
+                      f'<form method="post" action="/spolar/ny">{h}<input type="hidden" name="key" value="{e(t["key"])}">'
+                      f'<input type="hidden" name="tag" value="{e(t["uuid"])}"><input type="hidden" name="remain" '
+                      f'value="{"" if t["remain"] is None or t["remain"] < 0 else int(t["remain"])}"><button class="btn ghost small" type="submit">Lägg till</button></form></li>')
+        ams_html = (f'<section class="card no-print"><h2>Inlästa i AMS:en</h2><p class="sub">AMS:en har läst Bambus RFID-tagg på de här spolarna, '
+                    f'men de finns inte bland dina spolar än.</p><ul class="ams-add">{items}</ul></section>')
     body = f"""<h1>Spolar</h1><p class="lead">Fysiska spolar, även andra märken och spolar som inte finns i Bambu-biblioteket.
 Väg en spole på köksvågen så räknas gram kvar ut (minus spolens tomvikt). Utskrifter i loggen drar av från rätt spole.</p>
-{message(msg_kind, e(msg))}{message('warn', f'{len(dry_list)} öppnade {"spole bör" if len(dry_list) == 1 else "spolar bör"} torkas: ' + ', '.join(e(s['name']) for s in dry_list) + '. Se <a href="/material">materialguiden</a> för temperatur och tid.') if dry_list else ''}
+<p class="no-print"><a class="btn" href="/lagg-till">Lägg till med skanning</a></p>
+{message(msg_kind, e(msg))}{ams_html}{message('warn', f'{len(dry_list)} öppnade {"spole bör" if len(dry_list) == 1 else "spolar bör"} torkas: ' + ', '.join(e(s['name']) for s in dry_list) + '. Se <a href="/material">materialguiden</a> för temperatur och tid.') if dry_list else ''}
 {cards or '<p class="muted">Inga spolar tillagda än.</p>'}
 <section class="card"><h2>Lägg till spole</h2><form method="post" action="/spolar/ny">{h}<div class="row">
 <div class="field"><label for="sk">Färg ur katalogen</label><select id="sk" name="key">{opts}</select></div>
@@ -1322,4 +1336,35 @@ Väg en spole på köksvågen så räknas gram kvar ut (minus spolens tomvikt). 
 <div class="field"><label for="sl">Plats</label><input id="sl" name="location" type="text" maxlength="60"></div></div>
 <button class="btn mt" type="submit">Lägg till</button></form></section>
 {f'<section class="card"><details><summary>Arkiverade spolar ({len(archived)})</summary><ul style="line-height:2.2">{arch}</ul></details></section>' if archived else ''}"""
-    return layout('Spolar', body, user, csrf, 'spolar')
+    return layout('Spolar', body, user, csrf, 'spolar', scripts=('/assets/nfc.js',))
+
+
+# ---------- snabbinmatning (mobil) ----------
+def quickadd_page(user, csrf):
+    head = ('<meta name="theme-color" content="#17191c"><meta name="apple-mobile-web-app-capable" content="yes">'
+            '<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Lägg till">'
+            '<link rel="apple-touch-icon" href="/assets/icon-192.png">')
+    body = f"""<div class="qa" data-csrf="{e(csrf)}">
+<h1>Lägg till filament</h1><p class="lead">Skanna streckkoden eller QR-koden på kartongen, eller sök fram färgen.</p>
+<section class="card"><div class="qa-buttons"><button type="button" class="btn" id="qaCam">Skanna med kameran</button>
+<button type="button" class="btn ghost" id="qaNfc" hidden>Läs NFC-tagg</button></div>
+<video id="qaVideo" class="qa-video" playsinline muted hidden></video>
+<p id="qaStatus" class="sub qa-status" role="status"></p>
+<div class="field" style="margin:0"><label for="qaSearch">Sök färg, typ eller färgnummer</label>
+<input id="qaSearch" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="t.ex. pla basic svart eller 10101"></div>
+<ul id="qaList" class="qa-list"></ul></section>
+<section class="card" id="qaPick" hidden><div class="qa-item"><span class="swatch-tile big" id="qaSwatch"></span>
+<div><b id="qaName"></b><br><small class="muted" id="qaMeta"></small></div></div>
+<p id="qaNote" class="sub mt" hidden></p>
+<div class="qa-count mt"><label for="qaCount">Antal spolar</label><div class="stepper">
+<button type="button" class="btn ghost" id="qaMinus" aria-label="En färre">&minus;</button>
+<input id="qaCount" type="text" inputmode="numeric" value="1" maxlength="2">
+<button type="button" class="btn ghost" id="qaPlus" aria-label="En till">+</button></div></div>
+<div class="qa-actions mt"><button type="button" class="btn block" id="qaAdd">Lägg till</button>
+<button type="button" class="btn ghost block" id="qaCancel">Avbryt</button></div></section>
+<section class="card" id="qaDone" hidden><h2>Tillagt nu</h2><ul id="qaDoneList" class="qa-done"></ul>
+<p class="mt" style="margin-bottom:0"><a href="/spolar">Visa alla spolar</a></p></section>
+<p class="muted" style="font-size:13px">Bambus egna RFID-taggar är krypterade och kan inte läsas av telefonens webbläsare.
+Sätt spolen i AMS:en, så visas den under <a href="/spolar">Spolar</a> och kan läggas till där.
+Egna NFC-taggar (NTAG) går att läsa här i Chrome på Android.</p></div>"""
+    return layout('Lägg till filament', body, user, csrf, 'spolar', scripts=('/assets/ean.js', '/assets/quickadd.js'), head=head)

@@ -2,7 +2,7 @@
 import datetime
 import re
 
-from .. import db, pages, spools
+from .. import bambu, db, pages, printers, scan, spools
 from ..webcommon import *  # noqa: F401,F403
 
 
@@ -12,7 +12,26 @@ class SpoolsRoutes:
         active = db.list_spools(u['id'])
         rows = [(s, spools.dry_status(s)) for s in active]
         self.send(code, pages.spools_page(u, self.session()['csrf'], rows, db.list_spools(u['id'], archived=True),
-                                          _catalog_names(), spools.TARES, kind, msg))
+                                          _catalog_names(), spools.TARES, kind, msg, self._ams_new(u['id'])))
+
+    @staticmethod
+    def _ams_new(uid):
+        """Spolar med Bambu-tagg i AMS:en som inte finns bland användarens spolar."""
+        if not db.list_printers(uid):
+            return []
+        try:
+            catalog = _catalog()
+            matcher = bambu.SpoolMatcher(catalog, bambu.color_db())
+            names = {scan.key_of(d): f"{d['type']} {d['name']}" for d in catalog}
+            out, seen = [], set()
+            for p in printers.status(uid, matcher):
+                for t in p.get('trays') or []:
+                    if t.get('uuid') and t.get('key') in names and t['uuid'] not in seen and not db.spool_by_tag(uid, t['uuid']):
+                        seen.add(t['uuid'])
+                        out.append({**t, 'label': names[t['key']], 'slot': f"{p['name']} · {t['slot']}"})
+            return out
+        except Exception:  # noqa: BLE001 – spolsidan ska visas även om skrivarstatus inte går att läsa
+            return []
 
     @staticmethod
     def _date(v):
@@ -44,6 +63,14 @@ class SpoolsRoutes:
         uid = self.user()['id']
         names = _catalog_names()
         try:
+            if path == '/spolar/ny' and f.get('tag'):      # från listan "Inlästa i AMS:en"
+                tag = scan.normalize_tag(f.get('tag'))
+                item = next((scan.describe(d) for d in _catalog() if scan.key_of(d) == f.get('key')), None)
+                if not tag or not item:
+                    raise ValueError('Okänd spole.')
+                remain = f.get('remain', '')
+                _, new = spools.add_from_catalog(uid, item, tag, int(remain) if remain.isdecimal() else None)
+                return self.get_spools('ok' if new else 'warn', 'Spolen är tillagd.' if new else 'Spolen finns redan.')
             if path == '/spolar/ny':
                 key = f.get('key', '')
                 if key and key not in names:
@@ -64,8 +91,8 @@ class SpoolsRoutes:
                 gross = self._grams(f.get('gross'), 'Vägd vikt', 12000)
                 remaining = spools.from_weight(gross, tare or 0) if gross is not None else net
                 count = max(1, min(20, int(f.get('count') or 1))) if str(f.get('count') or '1').isdecimal() else 1
-                if len(db.list_spools(uid)) + len(db.list_spools(uid, archived=True)) + count > 500:
-                    raise ValueError('Högst 500 spolar. Ta bort arkiverade spolar du inte behöver.')
+                if spools.count(uid) + count > spools.MAX_SPOOLS:
+                    raise ValueError(f'Högst {spools.MAX_SPOOLS} spolar. Ta bort arkiverade spolar du inte behöver.')
                 material = (f.get('material', '').strip()[:30] or (key.split('|')[0] if key else '')) or None
                 for _ in range(count):
                     db.add_spool(uid, key=key or None, name=name, material=material, color=color or None, net_g=int(net),

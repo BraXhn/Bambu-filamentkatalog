@@ -6,6 +6,7 @@
 """
 import datetime
 import json
+import sqlite3
 
 from . import db, materials
 
@@ -103,3 +104,34 @@ def available(user_id):
     for k, v in summary(user_id).items():
         have[k] = max(have.get(k, 0), v['grams'])
     return have
+
+
+MAX_SPOOLS = 500
+
+
+def count(user_id):
+    return len(db.list_spools(user_id)) + len(db.list_spools(user_id, archived=True))
+
+
+def add_from_catalog(user_id, item, tag=None, remain_pct=None):
+    """Ny Bambu-spole för en katalogfärg (från skanning eller AMS). item = scan.describe(...).
+    Returnerar (spole-id, ny). Finns taggen redan på en spole returneras den spolen."""
+    if tag:
+        s = db.spool_by_tag(user_id, tag)
+        if s:
+            return s['id'], False
+    if count(user_id) >= MAX_SPOOLS:
+        raise ValueError(f'Högst {MAX_SPOOLS} spolar. Ta bort arkiverade spolar du inte behöver.')
+    net = 1000
+    remaining = net if remain_pct is None else round(net * max(0, min(100, remain_pct)) / 100, 1)
+    color = item['hex'][0][:7] if item.get('hex') and len(item['hex'][0]) >= 7 else None
+    try:
+        sid = db.add_spool(user_id, key=item['key'], name=f"{item['type']} {item['name']}", material=item['type'], color=color,
+                           net_g=net, tare_g=250, remaining_g=remaining,
+                           opened=today().isoformat() if remain_pct is not None and remain_pct < 100 else None, tag=tag)
+    except sqlite3.IntegrityError:          # samma tagg lades till samtidigt (unikt index)
+        s = db.spool_by_tag(user_id, tag) if tag else None
+        if not s:
+            raise
+        return s['id'], False
+    return sid, True

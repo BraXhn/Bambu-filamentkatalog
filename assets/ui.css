@@ -143,3 +143,22 @@ tbody tr:hover td{background:#1e2124}
 header.top,footer.foot,.no-print,.btn{display:none!important}.print-only{display:block;font-size:10px;color:#444;word-break:break-all}
 body{background:#fff}.card{border:1px solid #bbb;break-inside:avoid;padding:12px;margin-bottom:10px}main.page{padding:0;max-width:none}
 }
+
+/* Snabbinmatning (mobil) */
+.qa{max-width:560px}
+.qa .btn{min-height:44px;font-size:15px}
+.qa-buttons{display:flex;gap:8px;margin-bottom:12px}.qa-buttons .btn{flex:1}
+.qa-video{display:block;width:100%;max-height:48vh;object-fit:cover;border-radius:var(--radius);background:#000;margin-bottom:12px}
+.qa-status{min-height:1.2em;margin:0 0 12px}
+.qa input[type=search],.qa input[type=text]{min-height:44px;font-size:16px}
+.qa-list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:4px}
+.qa-list button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font-size:15px;cursor:pointer}
+.qa-list button:hover{background:var(--surface-2)}.qa-list small{margin-left:auto;color:var(--muted);font-family:var(--mono)}
+.qa-list .swatch-tile.small{width:22px;height:22px;vertical-align:0}
+.qa-item{display:flex;gap:14px;align-items:center;font-size:16px}
+.stepper{display:flex;gap:6px;max-width:200px}.stepper input{text-align:center;font-variant-numeric:tabular-nums}.stepper .btn{width:48px;flex:none;font-size:20px;padding:0}
+.qa-actions{display:grid;gap:8px}
+.qa-done{margin:8px 0 0;padding-left:18px;line-height:1.9}
+.ams-add{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.ams-add li{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;font-size:14px}
+.ams-add form{margin:0 0 0 auto}

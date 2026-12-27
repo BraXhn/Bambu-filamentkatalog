@@ -1,5 +1,5 @@
 """Låtsasserver för Bambu Labs moln-API (bara för tester)."""
-import base64, json, sys, time
+import base64, datetime, json, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 def jwt(exp):
@@ -14,12 +14,13 @@ SPOOLS = [
     {'id': 4, 'filamentVendor': 'Bambu Lab', 'filamentName': 'PLA Matte', 'filamentId': 'GFA01', 'colors': ['#FFFFFFFF'], 'netWeight': 0, 'totalNetWeight': 1000, 'status': 1},
     {'id': 5, 'filamentVendor': 'Polymaker', 'filamentName': 'PolyTerra PLA', 'colors': ['#<script>'], 'netWeight': 500, 'totalNetWeight': 1000, 'status': 0},
 ]
-TASKS = [
-    {'id': 9001, 'designTitle': 'Benchy', 'title': 'Benchy', 'status': 2, 'startTime': '2026-10-01T18:00:00Z', 'endTime': '2026-10-01T19:30:00Z',
+_DAY = lambda n, h: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=n)).strftime(f'%Y-%m-%dT{h}Z')
+TASKS = [   # nyliga datum, så att förbrukningsprognosen (senaste 60 dagarna) tar med dem
+    {'id': 9001, 'designTitle': 'Benchy', 'title': 'Benchy', 'status': 2, 'startTime': _DAY(5, '18:00:00'), 'endTime': _DAY(5, '19:30:00'),
      'costTime': 5400, 'weight': 14.5, 'deviceModel': 'A1', 'deviceName': 'Min A1',
      'amsDetailMapping': [{'ams': 0, 'sourceColor': '000000FF', 'targetColor': '000000FF', 'filamentId': 'GFA00', 'filamentType': 'PLA', 'weight': 12.0},
                           {'ams': 1, 'sourceColor': 'FFFFFFFF', 'targetColor': 'FFFFFFFF', 'filamentId': 'GFL99', 'filamentType': 'PLA', 'weight': 2.5}]},
-    {'id': 9002, 'title': 'Misslyckad', 'status': 3, 'startTime': '2026-10-02T10:00:00Z', 'costTime': 600, 'weight': 3.0, 'deviceModel': 'A1'},
+    {'id': 9002, 'title': 'Misslyckad', 'status': 3, 'startTime': _DAY(4, '10:00:00'), 'costTime': 600, 'weight': 3.0, 'deviceModel': 'A1'},
 ]
 COLORS = {'data': [
     {'fila_color_code': '10101', 'fila_id': 'GFA00', 'fila_type': 'PLA Basic', 'fila_color': ['#000000FF']},

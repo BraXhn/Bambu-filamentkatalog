@@ -52,6 +52,10 @@ commit-meddelanden och svar till användaren är på svenska.
 - `katalog/homeassistant.py` (MQTT-upptäckt, inställt i settings `ha_*`), `katalog/spoolman.py` (bara privata adresser, inga omdirigeringar),
   `katalog/newcolors.py` (Bambu Studios färgtabell, `state/new_colors.json`), `katalog/season.py` (tabell `price_daily`),
   `katalog/groupbuy.py` (samköp, pref `samkop_ok`), `katalog/dataio.py` (export/import utan hemligheter), `katalog/colors.py` (ΔE).
+- `katalog/scan.py` + `/lagg-till` (`assets/quickadd.js`, `assets/ean.js`): snabbinmatning för mobilen. `scan.resolve` slår upp
+  NFC-tagg (spools.tag), färgnummer, artikelnummer (`prices/bambu_skus.json`) och inlärda streckkoder (tabell scan_codes, per användare);
+  `PUT /api/spool` lägger till spolar (valfritt med tagg eller kod att lära in). Bambus RFID är krypterad: spolar kommer i stället från
+  AMS:ens `tray_uuid` (lista på /spolar). `assets/nfc.js` skriver spolens adress till egna NFC-taggar (Web NFC, Chrome på Android).
 - `katalog/spools.py` (egna spolar, vägning, avdrag från utskrifter, torkstatus), `katalog/materials.py` (riktvärden per typ),
   `katalog/weekly.py` (söndagssammanfattning), underhåll/kamera/utskriftsavisering i `printers.py` (kamera: TLS port 6000, JPEG,
   bara LAN A1/P1). Rabatter per butik: pref `discounts`, `cart.user_offers()`; låst butik per rad: `cart.shop`.
@@ -59,7 +63,7 @@ commit-meddelanden och svar till användaren är på svenska.
   ntfy-ämnen kräver ≥12 tecken och får ingen `click`-länk, HA/Spoolman kräver privat adress och samtycke (pref `integrations_ok`),
   `/delad/<token>` maskeras i loggen, neutrala felsidor (`error_message_format`).
 - Personliga API-nycklar (`api_tokens`, bara hash, prefix `kat_`) gäller bara `/api/v1/*` och `/api/printers` via `api_user()`.
-- Tabeller även: printers, projects, api_tokens, price_daily; prints har `reason` och `project_id`.
+- Tabeller även: printers, projects, api_tokens, price_daily, scan_codes; spools har `tag`; prints har `reason` och `project_id`.
 - `katalog/history.py` – prishistorik per färg för diagrammet (`/api/history`), läser `state/price_history.json`.
 - `/delad/<token>` visar en inköpslista utan inloggning (skrivskyddad). Serverrenderade sidor får bara skript
   från `/assets/` (t.ex. `print.js`), aldrig inline.
