@@ -5,7 +5,7 @@ import json
 import time
 import zipfile
 
-from . import db
+from . import db, scan
 
 VERSION = 1
 SECRET_PREFS = {'tibber_token', 'bambu_uid', 'notify'}   # ntfy-ämnet fungerar som en hemlighet
@@ -23,8 +23,9 @@ def export(user):
         'wish': db.get_wish(uid),
         'alerts': rows('SELECT key, target, min_discount FROM alerts WHERE user_id=?', uid),
         'cart': rows('SELECT key, qty, pack, shop FROM cart WHERE user_id=?', uid),
-        'spools': rows('SELECT key, name, material, color, net_g, tare_g, remaining_g, opened, dried, location, note, archived '
+        'spools': rows('SELECT key, name, material, color, net_g, tare_g, remaining_g, opened, dried, location, note, archived, tag '
                        'FROM spools WHERE user_id=?', uid),
+        'scan_codes': db.list_scan_codes(uid),
         'purchases': rows('SELECT ts, shop, key, qty, unit_price, pack, url, weight FROM purchases WHERE user_id=? ORDER BY ts', uid),
         'prints': [dict(r, grams=json.loads(r['grams'] or '{}')) for r in rows(
             'SELECT ts, name, printer, hours, grams, filament, el, kwh, wear, total, status, reason, source, ext_id, '
@@ -114,10 +115,17 @@ def import_data(uid, data, names):
                      color=sp.get('color') if isinstance(sp.get('color'), str) and len(sp['color']) == 7 and sp['color'].startswith('#') else None,
                      net_g=int(num(sp.get('net_g'), 1000)), tare_g=int(num(sp.get('tare_g'), 250)), remaining_g=num(sp.get('remaining_g'), 0),
                      opened=txt(sp.get('opened'), 10), dried=txt(sp.get('dried'), 10), location=txt(sp.get('location'), 60),
-                     note=txt(sp.get('note'), 300), archived=1 if sp.get('archived') else 0)
+                     note=txt(sp.get('note'), 300), archived=1 if sp.get('archived') else 0,
+                     tag=None if db.spool_by_tag(uid, scan.normalize_tag(sp.get('tag')) or '') else scan.normalize_tag(sp.get('tag')))
         existing_spools.add(ident)
         nsp += 1
     n['spolar'] = nsp
+    nsc = 0
+    for sc in (data.get('scan_codes') or [])[:db.SCAN_CODES_MAX]:
+        code = scan.normalize_code(sc.get('code')) if isinstance(sc, dict) else None
+        if code and ok(sc.get('key')) and db.get_scan_code(uid, code) is None and db.set_scan_code(uid, code, sc['key']):
+            nsc += 1
+    n['koder'] = nsc
     seen = {(r['ts'], r['shop'], r['key']) for r in db.get_purchases(uid, 100_000)}
     npu = 0
     with db.tx() as c:

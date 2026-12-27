@@ -66,6 +66,26 @@ class Scan(Base):
         self.assertEqual(spools.add_from_catalog(self.uid, item, tag='04A23B4C'), (sid, False))
         self.assertIsNone(scan.resolve(other, '', tag='04A23B4C', catalog=CATALOG)['spool'])
 
+    def test_learned_code_wins_and_export(self):
+        from katalog import dataio
+        qr = 'LOT 10101 2026'                                                    # fristående femsiffrigt tal som inte är färgen
+        self.assertEqual(scan.resolve(self.uid, qr, catalog=CATALOG)['item']['key'], 'PLA Basic|10101')
+        db.set_scan_code(self.uid, qr, 'PLA Basic|10300')                        # användaren kopplar om
+        self.assertEqual(scan.resolve(self.uid, qr, catalog=CATALOG)['item']['key'], 'PLA Basic|10300')
+        item = scan.describe(next(d for d in CATALOG if scan.key_of(d) == 'PLA Basic|10101'))
+        spools.add_from_catalog(self.uid, item, tag='04A23B4C')
+        with self.assertRaises(sqlite3.IntegrityError):                          # unikt index per användare och tagg
+            db.add_spool(self.uid, key=item['key'], name='x', remaining_g=1, tag='04A23B4C')
+        data = dataio.export({'id': self.uid, 'username': 'bea'})
+        self.assertEqual(data['spools'][0]['tag'], '04A23B4C')
+        self.assertEqual(data['scan_codes'], [{'code': qr, 'key': 'PLA Basic|10300'}])
+        other = db.create_user('cid', 'x')
+        names = {scan.key_of(d): d['name'] for d in CATALOG}
+        n = dataio.import_data(other, data, names)
+        self.assertEqual((n['spolar'], n['koder']), (1, 1))
+        self.assertEqual(db.spool_by_tag(other, '04A23B4C')['name'], 'PLA Basic Black')
+        self.assertEqual(db.get_scan_code(other, qr), 'PLA Basic|10300')
+
     def test_learned_code_limit(self):
         old = db.SCAN_CODES_MAX
         db.SCAN_CODES_MAX = 2

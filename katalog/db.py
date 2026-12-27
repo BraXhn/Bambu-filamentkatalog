@@ -288,7 +288,8 @@ def _migrate(c):
     scols = {r[1] for r in c.execute('PRAGMA table_info(spools)')}
     if 'tag' not in scols:
         c.execute('ALTER TABLE spools ADD COLUMN tag TEXT')
-    c.execute('CREATE INDEX IF NOT EXISTS spools_tag ON spools(user_id, tag)')
+    c.execute('DROP INDEX IF EXISTS spools_tag')
+    c.execute('CREATE UNIQUE INDEX IF NOT EXISTS spools_tag_u ON spools(user_id, tag) WHERE tag IS NOT NULL')
 
 
 def recover_runs():
@@ -699,6 +700,14 @@ SCAN_CODES_MAX = 1000
 def get_scan_code(user_id, code):
     r = conn().execute('SELECT key FROM scan_codes WHERE user_id=? AND code=?', (user_id, code)).fetchone()
     return r['key'] if r else None
+
+
+def count_scan_codes(user_id):
+    return conn().execute('SELECT COUNT(*) FROM scan_codes WHERE user_id=?', (user_id,)).fetchone()[0]
+
+
+def list_scan_codes(user_id):
+    return [dict(r) for r in conn().execute('SELECT code, key FROM scan_codes WHERE user_id=? ORDER BY created', (user_id,))]
 
 
 def set_scan_code(user_id, code, key):

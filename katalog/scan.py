@@ -80,6 +80,9 @@ def resolve(user_id, raw, tag=None, catalog=None):
     code = out['code']
     if not code:
         return out
+    learned = db.get_scan_code(user_id, code)       # inlärd kod först: användarens eget val går före gissningar
+    if learned and learned in by_key:
+        return hit('inlärd kod', by_key[learned])
     upper = code.upper()
     for c in re.findall(r'(?<!\d)\d{5}(?!\d)', upper):
         if c in by_code:
@@ -88,7 +91,4 @@ def resolve(user_id, raw, tag=None, catalog=None):
         c = skus().get(sku)
         if c and c in by_code:
             return hit('artikelnummer', by_code[c])
-    learned = db.get_scan_code(user_id, code)
-    if learned and learned in by_key:
-        return hit('inlärd kod', by_key[learned])
     return out

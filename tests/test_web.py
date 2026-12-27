@@ -213,6 +213,8 @@ class WebFlow(unittest.TestCase):
         s,h,b=req(a,'/api/spool',json.dumps({'key':'PLA Basic|10101','count':2,'code':'5901234123457'}).encode(),'PUT',J); c=json.loads(b)
         ok(s==200 and len(c['ids'])==2 and c['new'],'lägg till spolar och lär in streckkod: %s'%b)
         s,h,b=req(a,'/api/scan?q=5901234123457'); c=json.loads(b); ok(c['found'] and c['via']=='inlärd kod' and c['item']['key']=='PLA Basic|10101','inlärd streckkod känns igen')
+        s,h,b=req(a,'/api/spool',json.dumps({'key':'PLA Basic|10100','count':1,'code':'5901234123457'}).encode(),'PUT',J)
+        s,h,b=req(a,'/api/scan?q=5901234123457'); ok(json.loads(b)['item']['key']=='PLA Basic|10100','felinlärd kod kan kopplas om')
         s,h,b=req(a,'/api/spool',json.dumps({'key':'PLA Basic|10300','tag':'04:A2:3B:4C:5D:6E:70'}).encode(),'PUT',J); sid_tag=json.loads(b)['ids'][0]; ok(s==200,'spole med NFC-tagg')
         s,h,b=req(a,'/api/scan?tag=04a23b4c5d6e70'); c=json.loads(b); ok(c['spool'] and c['spool']['id']==sid_tag,'NFC-tagg hittar spolen')
         s,h,b=req(a,'/api/spool',json.dumps({'key':'PLA Basic|10300','tag':'04A23B4C5D6E70'}).encode(),'PUT',J); c=json.loads(b); ok(c['ids']==[sid_tag] and not c['new'],'samma tagg ger ingen ny spole')

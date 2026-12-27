@@ -151,8 +151,12 @@ class ApiRoutes:
             return self.json(400, {'error': 'ogiltig data'})
         if spools.count(u['id']) + n > spools.MAX_SPOOLS:
             return self.json(400, {'error': f'Högst {spools.MAX_SPOOLS} spolar. Ta bort arkiverade spolar du inte behöver.'})
-        if code and not scan.resolve(u['id'], code)['found'] and not db.set_scan_code(u['id'], code, item['key']):
-            return self.json(400, {'error': f'Högst {db.SCAN_CODES_MAX} inlärda koder.'})
+        # Koden lärs in (eller kopplas om) när den inte redan pekar på den valda färgen
+        if code:
+            known = scan.resolve(u['id'], code)
+            learn = not (known['found'] and known['item']['key'] == item['key'])
+            if learn and db.get_scan_code(u['id'], code) is None and db.count_scan_codes(u['id']) >= db.SCAN_CODES_MAX:
+                return self.json(400, {'error': f'Högst {db.SCAN_CODES_MAX} inlärda koder.'})
         ids, new = [], False
         try:
             for _ in range(n):
@@ -161,6 +165,8 @@ class ApiRoutes:
                 new = new or created
         except ValueError as ex:
             return self.json(400, {'error': str(ex)})
+        if code and learn:
+            db.set_scan_code(u['id'], code, item['key'])
         self.json(200, {'ids': ids, 'new': new, 'name': f"{item['type']} {item['name']}"})
 
     def api_match(self):

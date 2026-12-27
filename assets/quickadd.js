@@ -61,7 +61,8 @@
     $('#qaSwatch').style.background = swatch(d.hex);
     $('#qaName').textContent = label(d);
     $('#qaMeta').textContent = d.code ? 'Färgnummer ' + d.code : '';
-    const n = note || (ctx.code ? `Koden ${ctx.code} kopplas till färgen, så känns den igen nästa gång.`
+    const n = note || (ctx.code && ctx.foundKey === d.key ? 'Fel färg? Sök fram rätt färg ovan, så kopplas koden om.'
+      : ctx.code ? `Koden ${ctx.code} kopplas till färgen, så känns den igen nästa gång.`
       : ctx.tag ? 'Taggen kopplas till spolen.' : '');
     $('#qaNote').textContent = n;
     $('#qaNote').hidden = !n;
@@ -123,7 +124,7 @@
     const res = await lookup({ q: raw });
     if (!res) { status('Koden kunde inte slås upp.'); return; }
     const d = res.item && catalog.find(x => x.key === res.item.key);
-    if (res.found && d) { status(`Hittade ${label(d)} via ${res.via}.`); choose(d); return; }
+    if (res.found && d) { ctx = { code: res.code, foundKey: d.key }; status(`Hittade ${label(d)} via ${res.via}.`); choose(d); return; }
     ctx = { code: res.code };
     status(`Okänd kod: ${res.code}. Sök fram färgen nedan, så kopplas koden till den.`);
     $('#qaSearch').focus();

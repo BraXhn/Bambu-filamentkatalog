@@ -1308,12 +1308,12 @@ def spools_page(user, csrf, rows, archived, names, tares, msg_kind='', msg='', a
     if ams:
         items = ''
         for t in ams:
-            left = f' · {t["remain"]:.0f} % kvar' if t['remain'] is not None else ''
+            left = f' · {t["remain"]:.0f} % kvar' if t['remain'] is not None and t['remain'] >= 0 else ''
             items += (f'<li><span class="color-dot big" style="background:{e(t["color"])}"></span><span><b>{e(t["label"])}</b><br>'
                       f'<small class="muted">{e(t["slot"])}{left}</small></span>'
                       f'<form method="post" action="/spolar/ny">{h}<input type="hidden" name="key" value="{e(t["key"])}">'
                       f'<input type="hidden" name="tag" value="{e(t["uuid"])}"><input type="hidden" name="remain" '
-                      f'value="{"" if t["remain"] is None else int(t["remain"])}"><button class="btn ghost small" type="submit">Lägg till</button></form></li>')
+                      f'value="{"" if t["remain"] is None or t["remain"] < 0 else int(t["remain"])}"><button class="btn ghost small" type="submit">Lägg till</button></form></li>')
         ams_html = (f'<section class="card no-print"><h2>Inlästa i AMS:en</h2><p class="sub">AMS:en har läst Bambus RFID-tagg på de här spolarna, '
                     f'men de finns inte bland dina spolar än.</p><ul class="ams-add">{items}</ul></section>')
     body = f"""<h1>Spolar</h1><p class="lead">Fysiska spolar, även andra märken och spolar som inte finns i Bambu-biblioteket.

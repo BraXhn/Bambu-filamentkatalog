@@ -6,6 +6,7 @@
 """
 import datetime
 import json
+import sqlite3
 
 from . import db, materials
 
@@ -124,7 +125,13 @@ def add_from_catalog(user_id, item, tag=None, remain_pct=None):
     net = 1000
     remaining = net if remain_pct is None else round(net * max(0, min(100, remain_pct)) / 100, 1)
     color = item['hex'][0][:7] if item.get('hex') and len(item['hex'][0]) >= 7 else None
-    sid = db.add_spool(user_id, key=item['key'], name=f"{item['type']} {item['name']}", material=item['type'], color=color,
-                       net_g=net, tare_g=250, remaining_g=remaining,
-                       opened=today().isoformat() if remain_pct is not None and remain_pct < 100 else None, tag=tag)
+    try:
+        sid = db.add_spool(user_id, key=item['key'], name=f"{item['type']} {item['name']}", material=item['type'], color=color,
+                           net_g=net, tare_g=250, remaining_g=remaining,
+                           opened=today().isoformat() if remain_pct is not None and remain_pct < 100 else None, tag=tag)
+    except sqlite3.IntegrityError:          # samma tagg lades till samtidigt (unikt index)
+        s = db.spool_by_tag(user_id, tag) if tag else None
+        if not s:
+            raise
+        return s['id'], False
     return sid, True
